@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cifra Final - O Jogo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap');
+        body {
+            font-family: 'Roboto Mono', monospace;
+            background-color: #1a202c;
+            color: #e2e8f0;
+        }
+        /* Mobile First Card Styles */
+        .card {
+            width: 64px;
+            height: 96px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: grab;
+            transition: all 0.2s ease-in-out;
+            border: 2px solid #4a5568;
+            user-select: none;
+            position: relative;
+            background-color: #2d3748;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .card:active {
+            cursor: grabbing;
+        }
+        .card:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 10px 15px rgba(0,0,0,0.4);
+        }
+        .card.selected {
+            border-color: #34D399;
+            transform: scale(1.08);
+        }
+        .card.numero .valor {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .card.numero .posicao {
+            font-size: 0.65rem;
+            position: absolute;
+            bottom: 4px;
+            background-color: rgba(0,0,0,0.5);
+            padding: 1px 3px;
+            border-radius: 4px;
+        }
+        .card.especial {
+            font-size: 0.7rem;
+            text-align: center;
+            padding: 3px;
+            font-weight: 700;
+        }
+        .card.coringa { background-color: #8B5CF6; border-color: #A78BFA; }
+        .card.roubar { background-color: #EF4444; border-color: #F87171; }
+        .card.forcar-descarte { background-color: #F97316; border-color: #FB923C; }
+        .card.pular-vez { background-color: #3B82F6; border-color: #60A5FA; }
+        .card.reverter { background-color: #10B981; border-color: #34D399; }
+        .card.comprar-2 { background-color: #EAB308; border-color: #FACC15; }
+        .card-back {
+            background: repeating-linear-gradient(45deg, #4a5568, #4a5568 10px, #2d3748 10px, #2d3748 20px);
+        }
+        .placeholder {
+            width: 64px;
+            height: 96px;
+            border-radius: 6px;
+            border: 2px dashed #4a5568;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.8rem;
+            color: #4a5568;
+            transition: background-color 0.2s;
+        }
+        .drop-hover {
+            background-color: #4a5568;
+            border-style: solid;
+        }
+        .player-area.active {
+            border: 2px solid #34D399;
+            box-shadow: 0 0 20px rgba(52, 211, 153, 0.5);
+        }
+        #modal {
+            transition: opacity 0.3s ease;
+        }
+        /* Styles for larger screens */
+        @media (min-width: 768px) {
+            .card { width: 80px; height: 120px; border-radius: 8px; }
+            .placeholder { width: 80px; height: 120px; border-radius: 8px; }
+            .card.numero .valor { font-size: 2.5rem; }
+            .card.numero .posicao { font-size: 0.75rem; }
+            .card.especial { font-size: 0.8rem; }
+            .placeholder { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-4">
+    <div id="game-container" class="max-w-7xl mx-auto">
+        <!-- Cabeçalho e Controles do Jogo -->
+        <div class="text-center mb-4">
+            <h1 class="text-3xl sm:text-4xl font-bold text-emerald-400">Cifra Final</h1>
+            <div id="game-controls" class="mt-4">
+                <label for="num-players" class="mr-2">Jogadores (incluindo você):</label>
+                <select id="num-players" class="bg-gray-700 rounded p-1">
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                </select>
+                <button id="start-game-btn" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2 px-4 rounded ml-4">
+                    Iniciar Jogo vs CPU
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabuleiro do Jogo -->
+        <div id="game-board" class="hidden">
+            <!-- Área Central -->
+            <div class="flex flex-col md:flex-row justify-center items-center md:space-x-8 my-6 space-y-6 md:space-y-0">
+                 <h2 id="central-title" class="text-lg font-bold text-center mb-2 hidden md:block">Jogo em Andamento</h2>
+                <div class="flex items-center space-x-4">
+                    <div class="flex flex-col items-center space-y-2">
+                        <h3 class="text-center text-sm">Comprar</h3>
+                        <div id="baralho-principal" class="card card-back cursor-pointer"></div>
+                        <button id="draw-two-btn" class="hidden text-xs bg-teal-600 hover:bg-teal-700 px-2 py-1 rounded">Comprar 2</button>
+                    </div>
+                    <div>
+                        <h3 class="text-center text-sm">Descarte</h3>
+                        <div id="pilha-descarte" class="placeholder cursor-pointer"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Área de Mensagens -->
+            <div id="area-mensagens" class="text-center my-4 p-3 bg-gray-800 rounded-lg h-12 flex items-center justify-center"></div>
+
+            <!-- Áreas dos Jogadores -->
+            <div id="players-container" class="space-y-8"></div>
+        </div>
+    </div>
+
+    <!-- Modal para Interações -->
+    <div id="modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-gray-800 rounded-lg p-6 max-w-sm w-full text-center">
+            <h3 id="modal-title" class="text-xl font-bold mb-4"></h3>
+            <div id="modal-content" class="space-y-3"></div>
+            <button id="modal-close" class="mt-6 bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded">
+                Cancelar
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- ELEMENTOS DO DOM ---
+        const startGameBtn = document.getElementById('start-game-btn');
+        const numPlayersSelect = document.getElementById('num-players');
+        const gameBoard = document.getElementById('game-board');
+        const gameControls = document.getElementById('game-controls');
+        const baralhoPrincipalEl = document.getElementById('baralho-principal');
+        const pilhaDescarteEl = document.getElementById('pilha-descarte');
+        const areaMensagens = document.getElementById('area-mensagens');
+        const playersContainer = document.getElementById('players-container');
+        const modal = document.getElementById('modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalContent = document.getElementById('modal-content');
+        const modalCloseBtn = document.getElementById('modal-close');
+        const drawTwoBtn = document.getElementById('draw-two-btn');
+
+        // --- ESTADO DO JOGO ---
+        let estadoJogo = {
+            jogadores: [], baralhoPrincipal: [], pilhaDescarte: [],
+            jogadorAtual: 0, jogoIniciado: false, direcao: 1, acaoPendente: null, jaComprou: false,
+            multiDiscardSelection: [], isMultiDiscardMode: false,
+        };
+
+        // --- LÓGICA DE CRIAÇÃO DO JOGO ---
+        function criarBaralho() {
+            const baralho = [];
+            const acoesEspeciais = ['Roubar', 'Forçar Descarte', 'Pular Vez', 'Reverter', 'Comprar 2'];
+            for (let i = 0; i < 2; i++) {
+                for (let valor = 1; valor <= 9; valor++) {
+                    for (let posicao = 1; posicao <= 5; posicao++) {
+                        baralho.push({ tipo: 'numero', valor, posicao });
+                    }
+                }
+            }
+            for (let i = 0; i < 4; i++) { acoesEspeciais.forEach(acao => baralho.push({ tipo: 'especial', acao })); }
+            for (let i = 0; i < 8; i++) { baralho.push({ tipo: 'especial', acao: 'Coringa' }); }
+            return baralho;
+        }
+
+        function embaralhar(baralho) {
+            for (let i = baralho.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [baralho[i], baralho[j]] = [baralho[j], baralho[i]];
+            }
+        }
+
+        function iniciarJogo() {
+            const numJogadores = parseInt(numPlayersSelect.value);
+            estadoJogo.baralhoPrincipal = criarBaralho();
+            embaralhar(estadoJogo.baralhoPrincipal);
+            estadoJogo.jogadores = [];
+            for (let i = 0; i < numJogadores; i++) {
+                estadoJogo.jogadores.push({
+                    id: i, 
+                    nome: i === 0 ? 'Você' : `CPU ${i}`, 
+                    mao: [], 
+                    cifrasCompletas: [Array(5).fill(null), Array(5).fill(null)],
+                    cifrasAlvo: [
+                        Array.from({length: 5}, () => Math.floor(Math.random() * 9) + 1),
+                        Array.from({length: 5}, () => Math.floor(Math.random() * 9) + 1)
+                    ]
+                });
+            }
+            for (let i = 0; i < 7; i++) {
+                for (let j = 0; j < numJogadores; j++) {
+                    estadoJogo.jogadores[j].mao.push(estadoJogo.baralhoPrincipal.pop());
+                }
+            }
+            estadoJogo.pilhaDescarte = [estadoJogo.baralhoPrincipal.pop()];
+            while(estadoJogo.pilhaDescarte[0].tipo === 'especial') {
+                estadoJogo.baralhoPrincipal.push(estadoJogo.pilhaDescarte.pop());
+                embaralhar(estadoJogo.baralhoPrincipal);
+                estadoJogo.pilhaDescarte.push(estadoJogo.baralhoPrincipal.pop());
+            }
+            estadoJogo.jogadorAtual = 0;
+            estadoJogo.jogoIniciado = true;
+            estadoJogo.direcao = 1;
+            estadoJogo.jaComprou = false;
+            estadoJogo.isMultiDiscardMode = false;
+            estadoJogo.multiDiscardSelection = [];
+            gameControls.classList.add('hidden');
+            gameBoard.classList.remove('hidden');
+            renderizarTudo();
+        }
+
+        // --- LÓGICA DE RENDERIZAÇÃO ---
+        function criarElementoCarta(carta, oculta = false) {
+            const div = document.createElement('div');
+            if (!carta) { div.className = 'placeholder'; return div; }
+            if (oculta) { div.className = 'card card-back'; return div; }
+            div.className = `card ${carta.tipo}`;
+            div.dataset.carta = JSON.stringify(carta);
+            if (carta.tipo === 'numero') {
+                div.innerHTML = `<span class="valor">${carta.valor}</span><span class="posicao">Pos: ${carta.posicao}</span>`;
+            } else {
+                let nomeAcao = carta.acao.replace(/ /g, '-').toLowerCase();
+                div.classList.add(nomeAcao);
+                div.innerHTML = `<span>${carta.acao.replace('Forçar ', '')}</span>`;
+            }
+            return div;
+        }
+
+        function renderizarTudo() {
+            pilhaDescarteEl.innerHTML = '';
+            const cartaDescarte = estadoJogo.pilhaDescarte[estadoJogo.pilhaDescarte.length - 1];
+            if (cartaDescarte) {
+                const cartaEl = criarElementoCarta(cartaDescarte);
+                pilhaDescarteEl.className = cartaEl.className;
+                pilhaDescarteEl.innerHTML = cartaEl.innerHTML;
+                pilhaDescarteEl.dataset.carta = cartaEl.dataset.carta;
+            } else {
+                pilhaDescarteEl.className = 'placeholder';
+                pilhaDescarteEl.innerHTML = '';
+            }
+            
+            if (estadoJogo.jogadorAtual === 0 && !estadoJogo.jaComprou) {
+                drawTwoBtn.classList.remove('hidden');
+            } else {
+                drawTwoBtn.classList.add('hidden');
+            }
+
+            playersContainer.innerHTML = '';
+            estadoJogo.jogadores.forEach(jogador => {
+                const jogadorArea = document.createElement('div');
+                jogadorArea.className = 'player-area bg-gray-800 p-3 sm:p-4 rounded-lg transition-all';
+                jogadorArea.id = `player-area-${jogador.id}`;
+                if (jogador.id === estadoJogo.jogadorAtual) {
+                    jogadorArea.classList.add('active');
+                }
+
+                const maoContainer = document.createElement('div');
+                maoContainer.className = "flex flex-wrap gap-2 min-h-[100px] sm:min-h-[120px]";
+                jogador.mao.forEach((carta, index) => {
+                    const oculta = jogador.id !== 0;
+                    const cartaEl = criarElementoCarta(carta, oculta);
+                    if (!oculta) {
+                        if (estadoJogo.isMultiDiscardMode) {
+                            cartaEl.style.cursor = 'pointer';
+                            if (estadoJogo.multiDiscardSelection.includes(index)) {
+                                cartaEl.classList.add('selected');
+                            }
+                            cartaEl.addEventListener('click', () => selecionarParaDescarte(index));
+                        } else {
+                            cartaEl.dataset.index = index;
+                            cartaEl.draggable = true;
+                            cartaEl.addEventListener('dragstart', (e) => handleDragStart(e, index));
+                        }
+                    }
+                    maoContainer.appendChild(cartaEl);
+                });
+
+                const cifrasWrapper = document.createElement('div');
+                cifrasWrapper.className = "flex flex-col md:flex-row md:gap-6";
+
+                for (let i = 0; i < 2; i++) {
+                    const cifraDiv = document.createElement('div');
+                    cifraDiv.className = "mt-4 md:mt-0";
+
+                    const cifraAlvoDisplay = jogador.cifrasAlvo[i].map(num => `<div class="w-8 h-8 sm:w-10 sm:h-10 bg-gray-700 text-lg sm:text-xl font-bold flex items-center justify-center rounded">${num}</div>`).join('');
+                    
+                    const cifraCompletaContainer = document.createElement('div');
+                    cifraCompletaContainer.className = "flex flex-wrap gap-2";
+                    jogador.cifrasCompletas[i].forEach((carta, index) => {
+                        const el = carta ? criarElementoCarta(carta) : document.createElement('div');
+                        if (!carta) {
+                            el.className = 'placeholder';
+                            el.textContent = jogador.cifrasAlvo[i][index];
+                            if (jogador.id === 0) {
+                                el.dataset.cipherIndex = i;
+                                el.addEventListener('dragover', handleDragOver);
+                                el.addEventListener('dragenter', (e) => e.target.classList.add('drop-hover'));
+                                el.addEventListener('dragleave', (e) => e.target.classList.remove('drop-hover'));
+                                el.addEventListener('drop', (e) => handleDropOnCipher(e, index));
+                            }
+                        }
+                        cifraCompletaContainer.appendChild(el);
+                    });
+
+                    cifraDiv.innerHTML = `
+                        <h3 class="text-sm mb-2">Cifra Alvo ${i + 1}</h3>
+                        <div class="flex space-x-2 mb-2">${cifraAlvoDisplay}</div>
+                        <h3 class="text-sm mb-2">Cifra Completa ${i + 1}</h3>
+                    `;
+                    cifraDiv.appendChild(cifraCompletaContainer);
+                    cifrasWrapper.appendChild(cifraDiv);
+                }
+
+                const maoActions = document.createElement('div');
+                maoActions.id = `mao-actions-${jogador.id}`;
+                maoActions.className = "flex items-center gap-4 mb-2";
+                maoActions.innerHTML = `<h3 class="text-sm">Mão</h3>`;
+
+                if (jogador.id === 0 && estadoJogo.jaComprou && !estadoJogo.isMultiDiscardMode) {
+                    maoActions.innerHTML += `<button id="multi-discard-btn" class="text-xs bg-blue-600 hover:bg-blue-700 px-2 py-1 rounded">Descartar Múltiplas</button>`;
+                } else if (jogador.id === 0 && estadoJogo.isMultiDiscardMode) {
+                    maoActions.innerHTML += `
+                        <button id="confirm-discard-btn" class="text-xs bg-emerald-600 hover:bg-emerald-700 px-2 py-1 rounded">Confirmar</button>
+                        <button id="cancel-discard-btn" class="text-xs bg-red-600 hover:bg-red-700 px-2 py-1 rounded">Cancelar</button>
+                    `;
+                }
+
+                jogadorArea.innerHTML = `
+                    <h2 class="text-xl font-bold mb-3">${jogador.nome} ${jogador.id === estadoJogo.jogadorAtual && jogador.id === 0 ? ' (Sua Vez)' : ''}</h2>
+                    <div class="flex flex-col xl:flex-row gap-4 xl:gap-6">
+                        <div class="flex-1">
+                            <div id="mao-actions-container"></div>
+                            <div id="mao-container"></div>
+                        </div>
+                        <div id="cifras-container">
+                        </div>
+                    </div>`;
+                
+                jogadorArea.querySelector('#mao-actions-container').appendChild(maoActions);
+                jogadorArea.querySelector('#mao-container').appendChild(maoContainer);
+                jogadorArea.querySelector('#cifras-container').appendChild(cifrasWrapper);
+                playersContainer.appendChild(jogadorArea);
+            });
+            
+            if (document.getElementById('multi-discard-btn')) {
+                document.getElementById('multi-discard-btn').addEventListener('click', iniciarDescarteMultiplo);
+            }
+            if (document.getElementById('confirm-discard-btn')) {
+                document.getElementById('confirm-discard-btn').addEventListener('click', confirmarDescarteMultiplo);
+            }
+            if (document.getElementById('cancel-discard-btn')) {
+                document.getElementById('cancel-discard-btn').addEventListener('click', cancelarDescarteMultiplo);
+            }
+
+            const jogadorDaVez = estadoJogo.jogadores[estadoJogo.jogadorAtual];
+            if (jogadorDaVez.id === 0) {
+                if (estadoJogo.isMultiDiscardMode) {
+                    atualizarMensagem(`Selecione as cartas para descartar (${estadoJogo.multiDiscardSelection.length} selecionada(s)).`);
+                } else {
+                    atualizarMensagem(estadoJogo.jaComprou ? "Sua vez: Arraste uma carta para jogar ou descartar." : "Sua vez: Escolha uma ação de compra.");
+                }
+            } else {
+                 atualizarMensagem(`É a vez do ${jogadorDaVez.nome}...`);
+            }
+        }
+
+        function atualizarMensagem(msg) { areaMensagens.textContent = msg; }
+
+        // --- LÓGICA DO JOGO ---
+        function proximoTurno() {
+            if (verificarVitoria(estadoJogo.jogadores[estadoJogo.jogadorAtual])) return;
+            const numJogadores = estadoJogo.jogadores.length;
+            estadoJogo.jogadorAtual = (estadoJogo.jogadorAtual + estadoJogo.direcao + numJogadores) % numJogadores;
+            estadoJogo.jaComprou = false;
+            estadoJogo.isMultiDiscardMode = false;
+            estadoJogo.multiDiscardSelection = [];
+            renderizarTudo();
+            if (estadoJogo.jogadores[estadoJogo.jogadorAtual].id !== 0) {
+                setTimeout(jogadaIA, 1500);
+            }
+        }
+        
+        function comprarCarta(fonte, quantidade = 1) {
+            if (estadoJogo.jogadorAtual !== 0 || estadoJogo.jaComprou) {
+                atualizarMensagem(estadoJogo.jaComprou ? "Você já realizou sua compra." : "Aguarde sua vez.");
+                return;
+            }
+            const jogador = estadoJogo.jogadores[estadoJogo.jogadorAtual];
+
+            if (fonte === 'descarte') {
+                if (estadoJogo.pilhaDescarte.length === 0) return;
+                const cartaTopo = estadoJogo.pilhaDescarte[estadoJogo.pilhaDescarte.length - 1];
+                if (cartaTopo.tipo !== 'numero') {
+                    atualizarMensagem("Apenas cartas de número podem ser pegas do descarte.");
+                    return;
+                }
+                const cartaComprada = estadoJogo.pilhaDescarte.pop();
+                jogador.mao.push(cartaComprada);
+                estadoJogo.jaComprou = true;
+                renderizarTudo();
+            } 
+            else if (fonte === 'baralho') {
+                const reshuffleIfNeeded = (numNeeded) => {
+                    if (estadoJogo.baralhoPrincipal.length < numNeeded) {
+                        const ultimaDescartada = estadoJogo.pilhaDescarte.pop();
+                        estadoJogo.baralhoPrincipal.push(...estadoJogo.pilhaDescarte);
+                        estadoJogo.pilhaDescarte = ultimaDescartada ? [ultimaDescartada] : [];
+                        embaralhar(estadoJogo.baralhoPrincipal);
+                    }
+                    return estadoJogo.baralhoPrincipal.length >= numNeeded;
+                };
+
+                if (quantidade === 2) {
+                    if (!reshuffleIfNeeded(2)) {
+                        atualizarMensagem("Não há cartas suficientes para comprar 2.");
+                        return;
+                    }
+                    jogador.mao.push(estadoJogo.baralhoPrincipal.pop());
+                    jogador.mao.push(estadoJogo.baralhoPrincipal.pop());
+                    atualizarMensagem("Você comprou 2 cartas. Fim do turno.");
+                    setTimeout(proximoTurno, 1200);
+                } else { // quantidade === 1
+                    if (!reshuffleIfNeeded(1)) {
+                        atualizarMensagem("Não há mais cartas!");
+                        return;
+                    }
+                    const cartaComprada = estadoJogo.baralhoPrincipal.pop();
+                    jogador.mao.push(cartaComprada);
+                    estadoJogo.jaComprou = true;
+                    renderizarTudo();
+                }
+            }
+        }
+
+        function executarAcaoEspecial(carta) {
+            const jogador = estadoJogo.jogadores[estadoJogo.jogadorAtual];
+            const numJogadores = estadoJogo.jogadores.length;
+            estadoJogo.pilhaDescarte.push(carta);
+
+            switch (carta.acao) {
+                case 'Coringa': mostrarModalCoringa(); break;
+                case 'Roubar': mostrarModalEscolhaJogador('Roubar carta de qual jogador?', (alvoId) => { mostrarModalEscolhaCartaParaRoubar(alvoId); }); break;
+                case 'Forçar Descarte':
+                     mostrarModalEscolhaJogador('Forçar descarte de qual jogador?', (alvoId) => {
+                         const alvo = estadoJogo.jogadores[alvoId];
+                         const cartasBaixadas = [...alvo.cifrasCompletas[0], ...alvo.cifrasCompletas[1]].map((c, i) => c ? {carta: c, index: i} : null).filter(Boolean);
+                         if (cartasBaixadas.length > 0) {
+                             const cartaParaDescartarInfo = cartasBaixadas[Math.floor(Math.random() * cartasBaixadas.length)];
+                             const cipherIndex = cartaParaDescartarInfo.index < 5 ? 0 : 1;
+                             const posIndex = cartaParaDescartarInfo.index % 5;
+                             alvo.cifrasCompletas[cipherIndex][posIndex] = null;
+                             estadoJogo.pilhaDescarte.push(cartaParaDescartarInfo.carta);
+                             atualizarMensagem(`${jogador.nome} forçou ${alvo.nome} a descartar!`);
+                             proximoTurno();
+                         } else {
+                             atualizarMensagem(`${alvo.nome} não tem cartas para descartar.`);
+                             proximoTurno();
+                         }
+                     });
+                    break;
+                case 'Pular Vez':
+                    const proximoJogadorIndex = (estadoJogo.jogadorAtual + estadoJogo.direcao + numJogadores) % numJogadores;
+                    atualizarMensagem(`${estadoJogo.jogadores[proximoJogadorIndex].nome} foi pulado!`);
+                    estadoJogo.jogadorAtual = (proximoJogadorIndex + estadoJogo.direcao + numJogadores) % numJogadores;
+                    estadoJogo.jaComprou = false;
+                    renderizarTudo();
+                    if (estadoJogo.jogadores[estadoJogo.jogadorAtual].id !== 0) setTimeout(jogadaIA, 1500);
+                    break;
+                case 'Reverter':
+                    estadoJogo.direcao *= -1;
+                    atualizarMensagem(`O sentido do jogo foi invertido!`);
+                    proximoTurno();
+                    break;
+                case 'Comprar 2':
+                    const jogadorAlvoIndex = (estadoJogo.jogadorAtual + estadoJogo.direcao + numJogadores) % numJogadores;
+                    const alvo = estadoJogo.jogadores[jogadorAlvoIndex];
+                    if(estadoJogo.baralhoPrincipal.length > 1) {
+                        alvo.mao.push(estadoJogo.baralhoPrincipal.pop());
+                        alvo.mao.push(estadoJogo.baralhoPrincipal.pop());
+                    }
+                    atualizarMensagem(`${alvo.nome} compra 2 e perde a vez!`);
+                    estadoJogo.jogadorAtual = (jogadorAlvoIndex + estadoJogo.direcao + numJogadores) % numJogadores;
+                    estadoJogo.jaComprou = false;
+                    renderizarTudo();
+                    if (estadoJogo.jogadores[estadoJogo.jogadorAtual].id !== 0) setTimeout(jogadaIA, 1500);
+                    break;
+            }
+        }
+        
+        function verificarVitoria(jogador) {
+            const vitoria = jogador.cifrasCompletas[0].every(c => c !== null) || jogador.cifrasCompletas[1].every(c => c !== null);
+            if (vitoria) {
+                areaMensagens.innerHTML = `<span class="text-emerald-400 font-bold text-lg">${jogador.nome} venceu o jogo!</span>`;
+                document.getElementById('game-board').innerHTML += `<div class="text-center mt-8"><button onclick="location.reload()" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded">Jogar Novamente</button></div>`;
+                estadoJogo.jogoIniciado = false;
+                return true;
+            }
+            return false;
+        }
+
+        // --- DRAG & DROP HANDLERS ---
+        function handleDragStart(e, index) { e.dataTransfer.setData('text/plain', index); }
+        function handleDragOver(e) { e.preventDefault(); }
+        function handleDropOnCipher(e, placeholderIndex) {
+            e.preventDefault();
+            const target = e.target.closest('.placeholder');
+            target.classList.remove('drop-hover');
+            const cipherIndex = parseInt(target.dataset.cipherIndex);
+
+            if (estadoJogo.jogadorAtual !== 0 || !estadoJogo.jaComprou || estadoJogo.isMultiDiscardMode) return;
+            
+            const cardIndex = e.dataTransfer.getData('text/plain');
+            const jogador = estadoJogo.jogadores[0];
+            const carta = jogador.mao[cardIndex];
+            
+            if (carta && carta.tipo === 'numero' && carta.valor === jogador.cifrasAlvo[cipherIndex][placeholderIndex] && carta.posicao === (placeholderIndex + 1) && jogador.cifrasCompletas[cipherIndex][placeholderIndex] === null) {
+                jogador.cifrasCompletas[cipherIndex][placeholderIndex] = carta;
+                jogador.mao.splice(cardIndex, 1);
+                proximoTurno();
+            } else {
+                atualizarMensagem("Jogada inválida. A carta não corresponde ao número ou à posição correta.");
+            }
+        }
+        function handleDropOnDiscard(e) {
+            e.preventDefault();
+            e.target.classList.remove('drop-hover');
+            if (estadoJogo.jogadorAtual !== 0 || !estadoJogo.jaComprou || estadoJogo.isMultiDiscardMode) return;
+            const cardIndex = e.dataTransfer.getData('text/plain');
+            const jogador = estadoJogo.jogadores[0];
+            const carta = jogador.mao.splice(cardIndex, 1)[0];
+
+            if (carta.tipo === 'especial') {
+                executarAcaoEspecial(carta);
+            } else {
+                estadoJogo.pilhaDescarte.push(carta);
+                proximoTurno();
+            }
+        }
+
+        // --- LÓGICA DE DESCARTE MÚLTIPLO ---
+        function iniciarDescarteMultiplo() {
+            estadoJogo.isMultiDiscardMode = true;
+            estadoJogo.multiDiscardSelection = [];
+            renderizarTudo();
+        }
+        function selecionarParaDescarte(index) {
+            const selection = estadoJogo.multiDiscardSelection;
+            const pos = selection.indexOf(index);
+            if (pos > -1) {
+                selection.splice(pos, 1);
+            } else {
+                selection.push(index);
+            }
+            renderizarTudo();
+        }
+        function confirmarDescarteMultiplo() {
+            if (estadoJogo.multiDiscardSelection.length < 1) {
+                atualizarMensagem("Selecione pelo menos 1 carta para descartar.");
+                return;
+            }
+            const jogador = estadoJogo.jogadores[0];
+            estadoJogo.multiDiscardSelection.sort((a, b) => b - a);
+            for (const index of estadoJogo.multiDiscardSelection) {
+                const [carta] = jogador.mao.splice(index, 1);
+                estadoJogo.pilhaDescarte.push(carta);
+            }
+            proximoTurno();
+        }
+        function cancelarDescarteMultiplo() {
+            estadoJogo.isMultiDiscardMode = false;
+            estadoJogo.multiDiscardSelection = [];
+            renderizarTudo();
+        }
+
+
+        // --- LÓGICA DE MODAIS ---
+        function mostrarModal(titulo, conteudoHtml) {
+            modalTitle.textContent = titulo;
+            modalContent.innerHTML = conteudoHtml;
+            modal.classList.remove('hidden');
+        }
+        function fecharModal() {
+            modal.classList.add('hidden');
+            if (estadoJogo.acaoPendente) {
+                proximoTurno();
+            }
+            estadoJogo.acaoPendente = null;
+        }
+        function mostrarModalCoringa() {
+             estadoJogo.acaoPendente = 'Coringa';
+            let botoesPosicao = '';
+            const jogador = estadoJogo.jogadores[estadoJogo.jogadorAtual];
+
+            for (let i = 0; i < 2; i++) {
+                botoesPosicao += `<div><h4 class="font-bold mt-2">Cifra ${i+1}</h4>`;
+                let posicoesLivres = false;
+                for (let j = 0; j < 5; j++) {
+                    if (jogador.cifrasCompletas[i][j] === null) {
+                        posicoesLivres = true;
+                        botoesPosicao += `<button class="bg-blue-500 hover:bg-blue-600 p-2 rounded m-1" data-cipher-index="${i}" data-pos="${j}">Pos ${j+1} (Val ${jogador.cifrasAlvo[i][j]})</button>`;
+                    }
+                }
+                if (!posicoesLivres) botoesPosicao += `<p class="text-sm text-gray-400">Completa</p>`;
+                botoesPosicao += `</div>`;
+            }
+
+            mostrarModal('Escolha a Posição para o Coringa', botoesPosicao);
+            modalContent.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const cipherIndex = parseInt(e.target.dataset.cipherIndex);
+                    const pos = parseInt(e.target.dataset.pos);
+                    const valor = jogador.cifrasAlvo[cipherIndex][pos];
+                    jogador.cifrasCompletas[cipherIndex][pos] = { tipo: 'numero', valor: valor, posicao: pos + 1, coringa: true };
+                    estadoJogo.acaoPendente = null;
+                    fecharModal();
+                    proximoTurno();
+                });
+            });
+        }
+        function mostrarModalEscolhaJogador(titulo, callback) {
+            estadoJogo.acaoPendente = 'Escolha';
+            let botoesJogador = '';
+            estadoJogo.jogadores.forEach(j => {
+                if (j.id !== estadoJogo.jogadorAtual) {
+                    botoesJogador += `<button class="bg-purple-500 hover:bg-purple-600 p-2 rounded" data-id="${j.id}">${j.nome}</button>`;
+                }
+            });
+            if (botoesJogador === '') {
+                 atualizarMensagem("Não há outros jogadores.");
+                 proximoTurno(); return;
+            }
+            mostrarModal(titulo, botoesJogador);
+            modalContent.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = parseInt(e.target.dataset.id);
+                    estadoJogo.acaoPendente = null;
+                    fecharModal();
+                    callback(id);
+                });
+            });
+        }
+        function mostrarModalEscolhaCartaParaRoubar(alvoId) {
+            const alvo = estadoJogo.jogadores[alvoId];
+            let botoesCartas = '';
+            for(let i = 0; i < 2; i++) {
+                alvo.cifrasCompletas[i].forEach((carta, index) => {
+                    if (carta) {
+                        botoesCartas += `<button class="bg-red-500 hover:bg-red-600 p-2 rounded flex items-center justify-center" data-cipher-index="${i}" data-index="${index}">${criarElementoCarta(carta).outerHTML}</button>`;
+                    }
+                });
+            }
+
+            if (botoesCartas === '') {
+                atualizarMensagem(`${alvo.nome} não tem cartas para roubar.`);
+                proximoTurno(); return;
+            }
+            mostrarModal(`Roubar qual carta de ${alvo.nome}?`, `<div class="flex flex-wrap gap-2 justify-center">${botoesCartas}</div>`);
+            modalContent.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const cipherIndex = parseInt(e.currentTarget.dataset.cipherIndex);
+                    const index = parseInt(e.currentTarget.dataset.index);
+                    const cartaRoubada = alvo.cifrasCompletas[cipherIndex][index];
+                    alvo.cifrasCompletas[cipherIndex][index] = null;
+                    estadoJogo.jogadores[estadoJogo.jogadorAtual].mao.push(cartaRoubada);
+                    fecharModal();
+                    proximoTurno();
+                });
+            });
+        }
+
+        // --- LÓGICA DA IA (SIMPLES) ---
+        function jogadaIA() {
+            if (!estadoJogo.jogoIniciado || estadoJogo.jogadores[estadoJogo.jogadorAtual].id === 0) return;
+            const ia = estadoJogo.jogadores[estadoJogo.jogadorAtual];
+            if (estadoJogo.baralhoPrincipal.length > 0) { ia.mao.push(estadoJogo.baralhoPrincipal.pop()); } 
+            else { proximoTurno(); return; }
+            
+            for (let i = 0; i < ia.mao.length; i++) {
+                const carta = ia.mao[i];
+                if (carta.tipo === 'numero') {
+                    for (let j = 0; j < 2; j++) {
+                        const posCorreta = carta.posicao - 1;
+                        if (carta.valor === ia.cifrasAlvo[j][posCorreta] && ia.cifrasCompletas[j][posCorreta] === null) {
+                            ia.cifrasCompletas[j][posCorreta] = carta;
+                            ia.mao.splice(i, 1);
+                            atualizarMensagem(`${ia.nome} baixou um ${carta.valor}.`);
+                            proximoTurno(); return;
+                        }
+                    }
+                }
+            }
+
+            const indiceCoringa = ia.mao.findIndex(c => c.acao === 'Coringa');
+            if (indiceCoringa !== -1) {
+                 for (let j = 0; j < 2; j++) {
+                    const posLivre = ia.cifrasCompletas[j].findIndex(c => c === null);
+                    if (posLivre !== -1) {
+                        const coringa = ia.mao.splice(indiceCoringa, 1)[0];
+                        const valor = ia.cifrasAlvo[j][posLivre];
+                        ia.cifrasCompletas[j][posLivre] = { tipo: 'numero', valor, posicao: posLivre + 1, coringa: true };
+                        estadoJogo.pilhaDescarte.push(coringa);
+                        atualizarMensagem(`${ia.nome} usou um Coringa.`);
+                        proximoTurno(); return;
+                    }
+                }
+            }
+            
+            const cartaDescartada = ia.mao.shift();
+            estadoJogo.pilhaDescarte.push(cartaDescartada);
+            atualizarMensagem(`${ia.nome} descartou uma carta.`);
+            proximoTurno();
+        }
+
+        // --- EVENT LISTENERS ---
+        startGameBtn.addEventListener('click', iniciarJogo);
+        baralhoPrincipalEl.addEventListener('click', () => comprarCarta('baralho', 1));
+        pilhaDescarteEl.addEventListener('click', () => comprarCarta('descarte'));
+        drawTwoBtn.addEventListener('click', () => comprarCarta('baralho', 2));
+        pilhaDescarteEl.addEventListener('dragover', handleDragOver);
+        pilhaDescarteEl.addEventListener('dragenter', (e) => e.target.classList.add('drop-hover'));
+        pilhaDescarteEl.addEventListener('dragleave', (e) => e.target.classList.remove('drop-hover'));
+        pilhaDescarteEl.addEventListener('drop', handleDropOnDiscard);
+        modalCloseBtn.addEventListener('click', fecharModal);
+
+    </script>
+</body>
+</html>
